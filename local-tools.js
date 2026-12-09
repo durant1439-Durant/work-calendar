@@ -2,6 +2,7 @@ let lastTick = Date.now(),
   busyTick = false,
   lastBackup = 0;
 let savedRevision = "";
+let retryAlertsAt = 0;
 const alertPermission = () => globalThis.Notification?.permission || "unsupported";
 const alertHelp = "같은 Edge 프로필에서 이 사이트를 연 뒤 주소 왼쪽의 사이트 정보 → 사이트 권한 → 알림을 ‘허용’으로 설정하세요. 앱으로 돌아와 ‘알림 연결 확인’을 누르세요.";
 function alertReady(){
@@ -19,7 +20,7 @@ async function notification(title, body, tag, data = {}, actions = []) {
   const reg=await navigator.serviceWorker.getRegistration(location.href);
   if(!reg?.active) throw Error("앱을 준비 중입니다. 잠시 뒤 다시 시도하세요.");
   try {
-    await reg.showNotification(title,{body,tag,data,actions,icon:new URL("./icons/icon-192.png", location.href).href});
+    await reg.showNotification(title,{body,tag,renotify:true,data,actions,icon:new URL("./icons/icon-192.png", location.href).href});
   } catch(e) {
     if(e.name==="NotAllowedError" || /permission|not allowed/i.test(e.message))
       return alertProblem("Edge가 이 사이트의 알림 표시를 거부했습니다.");
@@ -29,7 +30,7 @@ async function notification(title, body, tag, data = {}, actions = []) {
 async function verifyAlerts(){
   // Ask from the button's user gesture, before database or worker operations.
   if (!globalThis.Notification || !navigator.serviceWorker) throw Error("Edge의 HTTPS 주소에서 열어 주세요.");
-  const perm=await Notification.requestPermission();
+  const perm=alertPermission()==="default" ? await Notification.requestPermission() : alertPermission();
   if(perm!=="granted")return alertProblem(perm==="denied"?"Edge에서 사이트 알림이 차단되어 있습니다.":"사이트 알림 권한을 아직 허용하지 않았습니다.");
   await navigator.serviceWorker.ready;
   await notification("업무 캘린더 테스트","Windows 알림 연결 확인","planner-test");
@@ -43,6 +44,8 @@ async function verifyAlerts(){
 function watchAlertPermission(){
   navigator.permissions?.query({name:"notifications"}).then(status=>{
     status.addEventListener("change",()=>{
+      retryAlertsAt = 0;
+      if (status.state === "granted") tick().catch(report);
       if(drawerOpen || view==="settings")render();
     });
   }).catch(()=>{});
@@ -56,12 +59,21 @@ async function tick() {
       { ifAvailable: true },
       async (lock) => {
         if (!lock) return;
-        const s = await readStore("data", "planner");
-        if (
-          !s?.prefs.alerts || s.prefs.alertIssue ||
-          globalThis.Notification?.permission !== "granted"
-        )
-          return;
+        let s = await readStore("data", "planner");
+        if (!s || alertPermission() !== "granted") return;
+        if (s.prefs.alertIssue) {
+          if (Date.now() < retryAlertsAt) return;
+          retryAlertsAt = Date.now() + 60000;
+          await notification("업무 캘린더", "일정 알림 연결을 복구했습니다.", "planner-reconnected");
+          s = await change(x => {
+            if (!x.prefs.alertIssue) return;
+            x.prefs.alerts = true;
+            delete x.prefs.alertIssue;
+          });
+          S = s;
+          if (drawerOpen || view === "settings") render();
+        }
+        if (!s.prefs.alerts) return;
         const now = Date.now(),
           lower = Math.max(
             now - DAY,

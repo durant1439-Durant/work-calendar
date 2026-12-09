@@ -253,7 +253,7 @@ async function saveEditor(form) {
   flash(
     Number.isFinite(when)
       ? `저장됨 · 알림 ${new Date(when).toLocaleString("ko-KR")}`
-      : "저장했습니다.",
+      : i.type === "note" ? "저장했습니다." : "저장됨 · 이 항목의 미리알림은 꺼져 있습니다.",
   );
   tick().catch(report);
 }

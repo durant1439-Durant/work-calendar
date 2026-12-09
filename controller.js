@@ -349,6 +349,9 @@ async function submit(form) {
             title,
             date,
             startTime: v("time" + j),
+            reminderMinutes: v("time" + j)
+              ? (c.reminderMinutes === undefined ? S.prefs.defaultLead : c.reminderMinutes)
+              : null,
             detail: "가져온 원문 · " + c.raw,
           }),
         ];
