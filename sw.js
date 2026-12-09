@@ -1,7 +1,7 @@
 "use strict";
 importScripts("./planner-core.js");
 const cacheName =
-  "moaru-employee-v2.3-original-" + new URL(self.registration.scope).pathname;
+  "moaru-employee-v2.4-natural-title-" + new URL(self.registration.scope).pathname;
 const shell = [
   "index.html",
   "desk.css",

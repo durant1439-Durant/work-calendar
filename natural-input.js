@@ -69,7 +69,10 @@
     const instant = supplied instanceof Date ? supplied : new Date();
     if (Number.isNaN(instant.getTime())) throw new TypeError("now must be a valid Date");
     const today = new Date(instant.getFullYear(), instant.getMonth(), instant.getDate(), 12);
-    let working = source;
+    // Preserve match offsets so the title retains the user's original wording.
+    const hours = {"한":1,"두":2,"세":3,"네":4,"다섯":5,"여섯":6,"일곱":7,"여덟":8,"아홉":9,"열":10,"열한":11,"열두":12};
+    let working = source.replace(/(^|\s|오전|오후|아침|점심|저녁|밤|새벽)(열\s*[한두]|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)(?=\s*시(?:간|반|에|부터|까지|\s|$))/g,
+      (_, prefix, word) => prefix + String(hours[word.replace(/\s/g,"")]).padStart(word.length," "));
     const removed = [];
     const result = { title: source, type: "task", date: key(today), startTime: "", endTime: "", repeat: "none", category: "personal", priority: "normal", recognized: [], warnings: [] };
     const warn = (message) => { if (!result.warnings.includes(message)) result.warnings.push(message); };
@@ -134,6 +137,7 @@
       collect(/(?:^|\s)(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일(?:에|부터)?(?=\s|$|오전|오후|아침|저녁|밤|새벽|\d)/g, (m) => m[1] ? calendar(+m[1], +m[2], +m[3]) : nextMonthDay(today, +m[2], +m[3]));
       collect(/(?:^|\s)(오늘|내일|모레|글피)(?:에|부터)?(?=\s|$|오전|오후|아침|저녁|밤|새벽|\d)/g, (m) => add(today, ["오늘", "내일", "모레", "글피"].indexOf(m[1])));
       collect(/(?:^|\s)(?:(이번|다다음|다음)\s*주\s*)?([월화수목금토일])요일(?:에|부터)?(?=\s|$|오전|오후|아침|저녁|밤|새벽|\d)/g, (m) => weekday(today, m[2], m[1], false));
+      if (dates.length || repeatHasDate || repeatDate) result.hasExplicitDate = true;
       if (dates.length > 1) {
         result.date = "";
         warn("날짜가 여러 개예요. 저장할 날짜 하나를 선택해 주세요.");

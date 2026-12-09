@@ -54,6 +54,59 @@ function editor(value = {}, original = null, one = "") {
  ${on("files") || i.attachments.length ? section("첨부파일", i.attachments.map((f) => check("keep-" + esc(f.id), esc(f.name), true)).join("") + `<input name="files" type="file" multiple>`) : ""}
  <div class="actions"><button class="primary">저장</button></div></form>`,
   );
+  attachTitleRecognition(document.querySelector("#editor"));
+
+}
+// Keep the sentence in place while typing, including during Korean IME composition.
+function attachTitleRecognition(form) {
+  const f = form.elements;
+  const fieldNames = ["date", "startTime", "endTime", "repeat", "lead", "priority"];
+  const baseline = Object.fromEntries(fieldNames.filter(k => f[k]).map(k => [k, f[k].value]));
+  const manual = new Set();
+  const preview = document.createElement("div");
+  preview.className = "natural-title-preview";
+  preview.setAttribute("aria-live", "polite");
+  preview.hidden = true;
+  f.title.closest("label").after(preview);
+  f.title.placeholder = "예: 내일 오후 3시 회의";
+  let parsed = null, inputTime, lastText, composing = false;
+  const sync = () => {
+    const text = f.title.value.trim();
+    if (text !== lastText) { inputTime = new Date(); lastText = text; }
+    parsed = text && f.type.value !== "note" ? YHNaturalInput.parse(text, {now:inputTime}) : null;
+    if (parsed && !parsed.recognized.length && !parsed.warnings.length) parsed = null;
+    const values = {...baseline};
+    if (parsed) {
+      if (parsed.hasExplicitDate && !f.useLunar?.checked) values.date = parsed.date;
+      if (parsed.startTime || parsed.invalidTime) values.startTime = parsed.startTime || "";
+      if (parsed.endTime) values.endTime = parsed.endTime;
+      if (parsed.repeat !== "none") values.repeat = parsed.repeat;
+      if (parsed.reminderMinutes !== undefined) values.lead = parsed.reminderMinutes ?? "";
+      if (parsed.priority === "high") values.priority = parsed.priority;
+    }
+    for (const k of Object.keys(baseline)) if (!manual.has(k)) f[k].value = values[k] ?? "";
+    preview.hidden = !parsed;
+    preview.textContent = parsed ? ["인식 결과", parsed.title, f.date.value, f.startTime.value, f.endTime.value && "~ "+f.endTime.value, f.repeat && f.repeat.value!=="none" && repeats[f.repeat.value], f.lead.value!=="" && f.lead.value+"분 전 알림", ...parsed.warnings].filter(Boolean).join(" · ") : "";
+  };
+  f.title.addEventListener("compositionstart", () => { composing = true; });
+  f.title.addEventListener("compositionend", () => { composing = false; sync(); });
+  form.addEventListener("input", e => {
+    if (e.target === f.title) { if (!composing && !e.isComposing) sync(); }
+    else if (fieldNames.includes(e.target.name)) { manual.add(e.target.name); baseline[e.target.name] = e.target.value; if(parsed)sync(); }
+    else if(e.target.name==="type" && lastText!==undefined)sync();
+  });
+  editing.confirmTitle = () => {
+    if (composing) return false;
+    if (!parsed) return true;
+    if (parsed.warnings.length) {
+      // A second save after review is explicit; do not silently store an ambiguous time.
+      if (editing.reviewed !== f.title.value) { editing.reviewed=f.title.value; flash(parsed.warnings.join(" ")); return false; }
+    }
+    if (!parsed.title.trim()) { f.title.focus(); throw Error("일정 제목도 입력하세요."); }
+    f.title.value = parsed.title;
+    parsed=null; preview.hidden=true;
+    return true;
+  };
 }
 function parseLunar(f) {
   const lunar = {
@@ -67,6 +120,7 @@ function parseLunar(f) {
   return { date, lunar };
 }
 async function saveEditor(form) {
+  if (!editing.confirmTitle()) return;
   const f = form.elements,
     d = new FormData(form),
     get = (k) => String(d.get(k) || "");
