@@ -50,7 +50,7 @@ function editor(value = {}, original = null, one = "") {
  }</details>`
      : ""
  }
- <div class="fields">${field("미리알림 · 몇 분 전 (빈칸은 끔)", input("lead", "number", i.reminderMinutes, 'min="0" max="10080"'))}${field("표시 이모지", input("emoji", "text", i.emoji, 'maxlength="20"'))}${on("projects") || i.project ? field("연결 프로젝트", select("project", [["", "없음"], ...S.projects.filter((p) => !p.archived || p.id === i.project).map((p) => [p.id, p.name])], i.project)) : ""}</div>
+ <div class="fields">${field("미리알림 · 몇 분 전", input("lead", "number", i.reminderMinutes || "", 'placeholder="시작 시각에 알림" min="0" max="10080"'))}${check("reminderOff", "이 일정 알림 끄기", i.reminderOff)}${field("표시 이모지", input("emoji", "text", i.emoji, 'maxlength="20"'))}${on("projects") || i.project ? field("연결 프로젝트", select("project", [["", "없음"], ...S.projects.filter((p) => !p.archived || p.id === i.project).map((p) => [p.id, p.name])], i.project)) : ""}</div>
  ${on("files") || i.attachments.length ? section("첨부파일", i.attachments.map((f) => check("keep-" + esc(f.id), esc(f.name), true)).join("") + `<input name="files" type="file" multiple>`) : ""}
  <div class="actions"><button class="primary">저장</button></div></form>`,
   );
@@ -63,6 +63,7 @@ function attachTitleRecognition(form) {
   const fieldNames = ["date", "startTime", "endTime", "repeat", "lead", "priority"];
   const baseline = Object.fromEntries(fieldNames.filter(k => f[k]).map(k => [k, f[k].value]));
   const manual = new Set();
+  const initialOff = f.reminderOff.checked;
   const preview = document.createElement("div");
   preview.className = "natural-title-preview";
   preview.setAttribute("aria-live", "polite");
@@ -84,6 +85,7 @@ function attachTitleRecognition(form) {
       if (parsed.reminderMinutes !== undefined) values.lead = parsed.reminderMinutes ?? "";
       if (parsed.priority === "high") values.priority = parsed.priority;
     }
+    if (!manual.has("reminderOff")) f.reminderOff.checked = parsed?.reminderOff ?? initialOff;
     for (const k of Object.keys(baseline)) if (!manual.has(k)) f[k].value = values[k] ?? "";
     preview.hidden = !parsed;
     preview.textContent = parsed ? ["인식 결과", parsed.title, f.date.value, f.startTime.value, f.endTime.value && "~ "+f.endTime.value, f.repeat && f.repeat.value!=="none" && repeats[f.repeat.value], f.lead.value!=="" && f.lead.value+"분 전 알림", ...parsed.warnings].filter(Boolean).join(" · ") : "";
@@ -91,6 +93,7 @@ function attachTitleRecognition(form) {
   f.title.addEventListener("compositionstart", () => { composing = true; });
   f.title.addEventListener("compositionend", () => { composing = false; sync(); });
   form.addEventListener("input", e => {
+    if (e.target === f.reminderOff) manual.add("reminderOff");
     if (e.target === f.title) { if (!composing && !e.isComposing) sync(); }
     else if (fieldNames.includes(e.target.name)) { manual.add(e.target.name); baseline[e.target.name] = e.target.value; if(parsed)sync(); }
     else if(e.target.name==="type" && lastText!==undefined)sync();
@@ -143,6 +146,7 @@ async function saveEditor(form) {
     emoji: get("emoji"),
     project: get("project"),
     projectOnly: !!get("project") && base.projectOnly,
+    reminderOff: d.has("reminderOff"),
     reminderMinutes: get("lead") === "" ? null : +get("lead"),
     lunar: null,
     updatedAt: stamp(),
@@ -178,7 +182,7 @@ async function saveEditor(form) {
     (i.repeat === "custom" && !i.weekdays.length)
   )
     throw Error("반복 종료일 또는 요일을 확인하세요.");
-  if (i.reminderMinutes !== null && !i.startTime && !i.allDay)
+  if (!i.reminderOff && i.reminderMinutes !== null && !i.startTime && !i.allDay)
     throw Error("미리알림에 사용할 시작 시간 또는 종일을 지정하세요.");
   const files = [...(f.files?.files || [])];
   if (files.some((x) => x.size > 20 * 1024 ** 2))
@@ -216,6 +220,7 @@ async function saveEditor(form) {
             "priority",
             "attachments",
             "reminderMinutes",
+            "reminderOff",
           ].map((k) => [k, i[k]]),
         );
         target.updatedAt = i.updatedAt;
@@ -403,7 +408,7 @@ function settings() {
    .map(([k, l]) => check(k, l, on(k)))
    .join(
      "",
-   )}<p>${check("hideDone", "지난 완료 항목 달력에서 숨기기", S.prefs.hideDone)}${check("privateAlerts", "알림에서 제목 숨기기", S.prefs.privateAlerts)}</p><div class="fields">${field("새 항목 기본 알림 · 몇 분 전", input("defaultLead", "number", S.prefs.defaultLead, 'min="0" max="10080"'))}${field(
+   )}<p>${check("hideDone", "지난 완료 항목 달력에서 숨기기", S.prefs.hideDone)}${check("privateAlerts", "알림에서 제목 숨기기", S.prefs.privateAlerts)}</p><div class="fields">${field("새 항목 기본 알림 · 몇 분 전", input("defaultLead", "number", S.prefs.defaultLead, 'placeholder="시작 시각에 알림" min="0" max="10080"'))}${field(
    "화면",
    select(
      "theme",

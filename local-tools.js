@@ -19,6 +19,22 @@ async function notification(title, body, tag, data = {}, actions = []) {
   if(alertPermission()!=="granted") return alertProblem("사이트 알림 권한이 필요합니다.");
   const reg=await navigator.serviceWorker.getRegistration(location.href);
   if(!reg?.active) throw Error("앱을 준비 중입니다. 잠시 뒤 다시 시도하세요.");
+  const panel = document.querySelector("#reminder-banners");
+  if (tag !== "planner-reconnected") {
+    for (const old of panel.children) if (old.dataset.tag === tag) old.remove();
+    const card = document.createElement("section");
+    card.dataset.tag = tag;
+    const heading = document.createElement("strong");
+    heading.textContent = title;
+    const message = document.createElement("p");
+    message.textContent = body;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "확인";
+    close.onclick = () => card.remove();
+    card.append(heading, message, close);
+    panel.append(card);
+  }
   try {
     await reg.showNotification(title,{body,tag,renotify:true,data,actions,icon:new URL("./icons/icon-192.png", location.href).href});
   } catch(e) {
@@ -33,13 +49,13 @@ async function verifyAlerts(){
   const perm=alertPermission()==="default" ? await Notification.requestPermission() : alertPermission();
   if(perm!=="granted")return alertProblem(perm==="denied"?"Edge에서 사이트 알림이 차단되어 있습니다.":"사이트 알림 권한을 아직 허용하지 않았습니다.");
   await navigator.serviceWorker.ready;
-  await notification("업무 캘린더 테스트","Windows 알림 연결 확인","planner-test");
+  await notification("업무 캘린더 테스트","캘린더 안에 표시되는 테스트 알림입니다. Windows 배너도 요청합니다.","planner-test");
   await save(s=>{
     if(!s.prefs.alerts)s.prefs.pollAt=Date.now();
     s.prefs.alerts=true; delete s.prefs.alertIssue;
-    s.prefs.lastAlarm=new Date().toLocaleString("ko-KR")+" · 테스트 요청 성공";
+    s.prefs.lastAlarm=new Date().toLocaleString("ko-KR")+" · Windows 배너 요청함";
   });
-  flash("테스트 알림을 요청했습니다. Windows 알림 센터에서 확인하세요.");
+
 }
 function watchAlertPermission(){
   navigator.permissions?.query({name:"notifications"}).then(status=>{

@@ -419,3 +419,7 @@
   .month-grid { min-height: 0; grid-template-rows: repeat(6,minmax(72px,auto)); }
   .month-day { min-height: 72px; padding: 5px; }
 }
+#reminder-banners { position: fixed; z-index: 10000; right: 16px; bottom: 16px; width: min(340px, calc(100vw - 32px)); max-height: 60vh; overflow: auto; }
+#reminder-banners:empty { display: none; }
+#reminder-banners section { margin-top: 6px; padding: 16px; border-radius: 12px; background: #222824; color: white; box-shadow: 0 3px 12px #0004; overflow-wrap: anywhere; }
+#reminder-banners p { margin: 6px 0 10px; }

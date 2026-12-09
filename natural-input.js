@@ -166,6 +166,7 @@
         const lead = /없음|끄기/.test(m[0]) ? null : Number(m[1] || 0) * 1440 + Number(m[2] || 0) * 60 + Number(m[3] || m[4] || 0) + (m[5] ? 1440 : 0);
         if (lead === null || (Number.isInteger(lead) && lead >= 0 && lead <= 10080)) {
           result.reminderMinutes = lead;
+          result.reminderOff = lead === null;
           mask(m, true, lead === null ? "알림 없음" : lead ? `${lead}분 전 알림` : "시작 시간 알림");
         } else { mask(m, false); warn("미리알림은 일주일 전까지 설정할 수 있어요."); }
       }

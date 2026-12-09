@@ -217,14 +217,13 @@ function dueAt(o) {
   if (
     o.type === "note" ||
     o.done ||
-    o.reminderMinutes == null ||
-    o.reminderMinutes === "" ||
+    o.reminderOff ||
     (!o.startTime && !o.allDay)
   )
     return NaN;
   return (
     new Date(o.date + "T" + (o.allDay ? "09:00" : o.startTime)).getTime() -
-    Number(o.reminderMinutes) * 60000
+    Number(o.reminderMinutes || 0) * 60000
   );
 }
 function alarmKey(o) {

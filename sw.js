@@ -1,7 +1,7 @@
 "use strict";
 importScripts("./planner-core.js");
 const cacheName =
-  "moaru-employee-v2.7-alert-recovery-" + new URL(self.registration.scope).pathname;
+  "moaru-employee-v2.8-start-reminders-" + new URL(self.registration.scope).pathname;
 const shell = [
   "index.html",
   "desk.css",
