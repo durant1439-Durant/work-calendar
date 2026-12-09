@@ -22,7 +22,7 @@ function editor(value = {}, original = null, one = "") {
   modal(
     one ? "이 회차만 수정" : original ? "항목 수정" : "새 항목",
     `<form id="editor">
- ${field("종류", select("type", Object.entries(types), i.type))}${field("제목", input("title", "text", i.title === "제목 없음" ? "" : i.title, 'required maxlength="240" autofocus'))}
+ <div class="type-tabs">${["task", "event", "note"].map((k) => `<label class="type-tab ${k === i.type ? "active" : ""}"><input type="radio" name="type" value="${k}" ${k === i.type ? "checked" : ""}>${{ task: "작업", event: "일정", note: "기록" }[k]}</label>`).join("")}</div>${field("제목", input("title", "text", i.title === "제목 없음" ? "" : i.title, 'required maxlength="240" autofocus'))}
  <div class="fields">${field("분류", catSelect("category", i.category))}${field(
    "중요도",
    select(
@@ -341,7 +341,7 @@ function projectEdit(id) {
 }
 function settings() {
   const perm = globalThis.Notification?.permission || "미지원";
-  return `<section class="card"><h2>이 PC의 알림</h2><p>일정 창을 열거나 최소화해 두세요. 절전에서 돌아오면 최근 24시간의 놓친 알림을 확인합니다.</p><p>앱 알림 ${S.prefs.alerts ? "켜짐" : "꺼짐"} · 브라우저 권한 ${esc(perm)} · ${esc(S.prefs.lastAlarm || "발송 기록 없음")}</p><div class="bar">${btn(S.prefs.alerts ? "알림 끄기" : "알림 허용·켜기", "alerts")}${btn("즉시 테스트", "test")}${btn("1분 뒤 테스트", "test-later")}</div></section>
+  return `<section class="card"><h2>업무 도구</h2><div class="classic-tools">${btn("통합 목록", "nav", "list")}${on("projects") || S.projects.length ? btn("프로젝트", "nav", "projects") : ""}${btn("휴지통", "nav", "trash")}${on("bulk") ? btn("사진·텍스트", "bulk") : ""}${on("templates") ? btn("자주 쓰는 양식", "templates") : ""}${btn("문장 입력", "quick")}</div></section><section class="card"><h2>이 PC의 알림</h2><p>일정 창을 열거나 최소화해 두세요. 절전에서 돌아오면 최근 24시간의 놓친 알림을 확인합니다.</p><p>앱 알림 ${S.prefs.alerts ? "켜짐" : "꺼짐"} · 브라우저 권한 ${esc(perm)} · ${esc(S.prefs.lastAlarm || "발송 기록 없음")}</p><div class="bar">${btn(S.prefs.alerts ? "알림 끄기" : "알림 허용·켜기", "alerts")}${btn("즉시 테스트", "test")}${btn("1분 뒤 테스트", "test-later")}</div></section>
  <form id="prefs" class="card"><h2>사용할 기능</h2>${Object.entries(features)
    .map(([k, l]) => check(k, l, on(k)))
    .join(

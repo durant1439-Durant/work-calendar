@@ -82,7 +82,7 @@ function flash(msg) {
 function modal(title, body) {
   const d = $("#dialog");
   if (d.open) d.close();
-  d.innerHTML = `<header><h2>${esc(title)}</h2>${btn("닫기", "close")}</header>${body}`;
+  d.innerHTML = `<header class="modal-header"><h2>${esc(title)}</h2><button type="button" class="modal-close" aria-label="닫기" data-act="close">×</button></header><div class="dialog-body">${body}</div>`;
   d.showModal();
 }
 function closeDialog() {
@@ -265,38 +265,23 @@ function dateFilters() {
   return `<div class="bar">${field("조회 시작일", input("from", "date", from))}${field("조회 종료일", input("to", "date", to))}${btn("기간 해제", "clear-range")}</div>`;
 }
 function render() {
-  document.documentElement.style.colorScheme = S.prefs.theme || "light dark";
-  $("#nav").innerHTML = Object.entries(names)
-    .filter(([k]) => k !== "projects" || on(k) || S.projects.length)
-    .map(([k, n]) => btn(n, "nav", k, "", view === k ? "primary" : ""))
-    .join("");
-  $("#tools").innerHTML =
-    btn("＋ 새 일정", "new", "event", "", "primary") +
-    btn("할 일", "new", "task") +
-    btn("메모", "new", "note") +
-    btn("문장 입력", "quick") +
-    (on("bulk") ? btn("사진·텍스트", "bulk") : "") +
-    (on("templates") ? btn("양식", "templates") : "");
-  const el = $("#main");
+  const theme = S.prefs.theme;
+  document.documentElement.dataset.theme =
+    theme === "dark" ||
+    (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
+      ? "dark"
+      : "light";
   if (widget) {
-    $("#mast").hidden = true;
-    $("#mast").style.display = "none";
+    $("#app").innerHTML = '<main id="main" class="extras"></main>';
+    const el = $("#main");
     el.innerHTML = `<div class="bar"><strong>작은 일정 창</strong>${input("selected", "date", selected)}${catSelect("filter", filter, true)}${btn("새 일정", "new", "event", selected)}${btn("새 메모", "new", "note")}</div><h2>일정</h2>${rows(range(live(), selected, selected).filter((i) => !filter || i.category === filter))}<h2>메모</h2>${rows(live().filter((i) => i.type === "note" && (!filter || i.category === filter)))}`;
     return;
   }
-  el.innerHTML =
-    `<h1>${names[view]}</h1>` +
-    (view === "calendar"
-      ? calendar()
-      : view === "settings"
-        ? settings()
-        : view === "trash"
-          ? trash()
-          : view === "projects"
-            ? projectPage()
-            : listing());
+  $("#app").innerHTML = renderClassic();
 }
+let drawerOpen = false;
 function go(v) {
+  drawerOpen = false;
   view = v;
   filter = "";
   phase = "all";
@@ -312,7 +297,7 @@ function detail(id, key) {
   const files = o.attachments || [];
   modal(
     o.title,
-    `<p>${esc(types[i.type])} · ${esc(cat(o.category).name)} · ${esc(o.date || "날짜 없음")} ${o.endDate && o.endDate !== o.date ? "~ " + esc(o.endDate) : ""} ${esc(o.startTime || "")} ${esc(o.endTime || "")}</p><p class="note">${esc(o.detail)}</p><div id="media"></div><div class="actions">${btn("수정", "edit", id)}${i.repeat !== "none" ? btn("이 회차만 수정", "edit-one", id, key) + btn("이 회차 취소", "cancel-one", id, key) : ""}${on("templates") ? btn("복사", "copy", id, key) + btn("양식으로 저장", "template", id, key) : ""}${btn("휴지통으로", "trash-item", id)}</div>`,
+    `<p>${esc(types[i.type])} · ${esc(cat(o.category).name)} · ${esc(o.date || "날짜 없음")} ${o.endDate && o.endDate !== o.date ? "~ " + esc(o.endDate) : ""} ${esc(o.startTime || "")} ${esc(o.endTime || "")}</p><p class="note">${esc(o.detail)}</p><div id="media"></div><div class="actions">${btn((o.done ?? o.completed) ? "완료 취소" : "완료", "detail-done", id, key)}${btn("수정", "edit", id)}${i.repeat !== "none" ? btn("이 회차만 수정", "edit-one", id, key) + btn("이 회차 취소", "cancel-one", id, key) : ""}${on("templates") ? btn("복사", "copy", id, key) + btn("양식으로 저장", "template", id, key) : ""}${btn("휴지통으로", "trash-item", id)}</div>`,
   );
   showFiles(files, $("#media")).catch((e) => flash(e.message));
 }

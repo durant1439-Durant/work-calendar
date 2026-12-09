@@ -69,6 +69,10 @@ async function act(a, id, key, button) {
     case "edit-one":
       editor(occurrence(idItem(id), key), idItem(id), key);
       break;
+    case "detail-done":
+      await act("done", id, key);
+      detail(id, key);
+      break;
     case "done":
       await save((s) => {
         const i = s.items.find((i) => i.id === id);
@@ -379,6 +383,68 @@ async function submit(form) {
   }
 }
 document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-action]");
+  if (!b) return;
+  const d = b.dataset;
+  const action = async () => {
+    switch (d.action) {
+      case "navigate":
+        go(d.view);
+        break;
+      case "open-settings":
+        drawerOpen = true;
+        render();
+        break;
+      case "close-settings":
+        drawerOpen = false;
+        render();
+        break;
+      case "open-search":
+        openClassicSearch();
+        break;
+      case "close-search-backdrop":
+        if (!e.target.closest(".command-card")) {
+          classicSearch = false;
+          render();
+        }
+        break;
+      case "search-result":
+        classicSearch = false;
+        render();
+        detail(d.id, d.date);
+        break;
+      case "open-new":
+      case "open-new-on-date":
+        await act("new", d.type, d.date || selected);
+        break;
+      case "edit-item":
+        detail(d.id, d.date || "");
+        break;
+      case "toggle-task":
+        await act("done", d.id, d.date);
+        break;
+      case "jump-date":
+        view = "calendar";
+      case "select-date":
+        await act("date", d.date);
+        break;
+      case "calendar-today":
+        await act("date", today());
+        break;
+      case "calendar-prev":
+      case "calendar-next":
+        await act("month", d.action === "calendar-prev" ? "-1" : "1");
+        break;
+      case "filter-category":
+      case "filter-calendar-category":
+        filter = d.category === "all" ? "" : d.category;
+        render();
+        break;
+    }
+  };
+  action().catch(report);
+});
+document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]");
   if (b) act(b.dataset.act, b.dataset.id, b.dataset.key, b).catch(report);
 });
@@ -409,6 +475,13 @@ document.addEventListener("change", (e) => {
   render();
 });
 document.addEventListener("input", (e) => {
+  if (e.target.id === "global-search") {
+    classicQuery = e.target.value;
+    window.paintSearch();
+    return;
+  }
+  if (e.target.closest(".quick-capture") && e.target.name === "text")
+    window.updateQuickPreview?.(e.target.value);
   if (e.target.name === "needle") {
     needle = e.target.value;
     render();
@@ -426,7 +499,18 @@ $("#backup-file").onchange = async (e) => {
     e.target.value = "";
   }
 };
+function openClassicSearch() {
+  classicSearch = true;
+  classicQuery = "";
+  render();
+  $("#global-search").focus();
+}
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && classicSearch) {
+    classicSearch = false;
+    render();
+    return;
+  }
   if (
     e.isComposing ||
     e.ctrlKey ||
@@ -436,10 +520,14 @@ document.addEventListener("keydown", (e) => {
     e.target.matches("input,textarea,select")
   )
     return;
+  if (e.key === "Escape" && drawerOpen) {
+    drawerOpen = false;
+    render();
+    return;
+  }
   if (e.key === "/") {
     e.preventDefault();
-    go("list");
-    $("[name=needle]").focus();
+    openClassicSearch();
   }
   if (e.key.toLowerCase() === "n") editor({ type: "task" });
 });

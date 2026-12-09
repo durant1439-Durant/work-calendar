@@ -7,15 +7,11 @@
     <title>업무 캘린더</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon-192.png" />
+    <link rel="stylesheet" href="./original.css" />
     <link rel="stylesheet" href="./desk.css" />
   </head>
   <body>
-    <header id="mast">
-      <strong>업무 스케줄러</strong>
-      <nav id="nav" aria-label="주요 메뉴"></nav>
-      <div id="tools" class="bar"></div>
-    </header>
-    <main id="main">일정을 불러오는 중…</main>
+    <div id="app"><main id="main">일정을 불러오는 중…</main></div>
     <dialog id="dialog"></dialog>
     <input hidden type="file" id="backup-file" accept=".zip,.json" />
     <div id="status" role="status"></div>
@@ -28,6 +24,7 @@
     <script src="./desk.js"></script>
     <script src="./editor.js"></script>
     <script src="./local-tools.js"></script>
+    <script src="./classic.js"></script>
     <script src="./controller.js"></script>
   </body>
 </html>
