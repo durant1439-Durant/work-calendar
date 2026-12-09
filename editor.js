@@ -394,8 +394,11 @@ function projectEdit(id) {
   );
 }
 function settings() {
-  const perm = globalThis.Notification?.permission || "미지원";
-  return `<section class="card"><h2>업무 도구</h2><div class="classic-tools">${btn("통합 목록", "nav", "list")}${on("projects") || S.projects.length ? btn("프로젝트", "nav", "projects") : ""}${btn("휴지통", "nav", "trash")}${on("bulk") ? btn("사진·텍스트", "bulk") : ""}${on("templates") ? btn("자주 쓰는 양식", "templates") : ""}${btn("문장 입력", "quick")}</div></section><section class="card"><h2>이 PC의 알림</h2><p>일정 창을 열거나 최소화해 두세요. 절전에서 돌아오면 최근 24시간의 놓친 알림을 확인합니다.</p><p>앱 알림 ${S.prefs.alerts ? "켜짐" : "꺼짐"} · 브라우저 권한 ${esc(perm)} · ${esc(S.prefs.lastAlarm || "발송 기록 없음")}</p><div class="bar">${btn(S.prefs.alerts ? "알림 끄기" : "알림 허용·켜기", "alerts")}${btn("즉시 테스트", "test")}${btn("1분 뒤 테스트", "test-later")}</div></section>
+  const perm=alertPermission();
+  const stateLabel=alertReady()?"켜짐":S.prefs.alertIssue||S.prefs.alerts?"연결 확인 필요":"꺼짐";
+  const permissionLabel=({granted:"허용",default:"미결정",denied:"차단",unsupported:"미지원"})[perm];
+  const needsHelp=!!S.prefs.alertIssue || perm==="denied" || (S.prefs.alerts && perm!=="granted");
+  return `<section class="card"><h2>업무 도구</h2><div class="classic-tools">${btn("통합 목록", "nav", "list")}${on("projects") || S.projects.length ? btn("프로젝트", "nav", "projects") : ""}${btn("휴지통", "nav", "trash")}${on("bulk") ? btn("사진·텍스트", "bulk") : ""}${on("templates") ? btn("자주 쓰는 양식", "templates") : ""}${btn("문장 입력", "quick")}</div></section><section class="card"><h2>이 PC의 알림</h2><p>일정 창을 열거나 최소화해 두세요. 절전에서 돌아오면 최근 24시간의 놓친 알림을 확인합니다.</p><p>앱 알림 ${stateLabel} · 브라우저 권한 ${permissionLabel} · ${esc(S.prefs.lastAlarm || "발송 기록 없음")}</p>${needsHelp?`<p role="status"><strong>${esc(S.prefs.alertIssue||"사이트 알림 권한을 확인하세요.")}</strong><br>${esc(alertHelp)}</p>`:""}<div class="bar">${btn(alertReady() ? "알림 끄기" : needsHelp ? "알림 연결 확인" : "알림 허용·켜기", "alerts")}${btn("즉시 테스트", "test")}${btn("1분 뒤 테스트", "test-later")}</div></section>
  <form id="prefs" class="card"><h2>사용할 기능</h2>${Object.entries(features)
    .map(([k, l]) => check(k, l, on(k)))
    .join(

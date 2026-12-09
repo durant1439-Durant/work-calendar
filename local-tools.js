@@ -2,19 +2,50 @@ let lastTick = Date.now(),
   busyTick = false,
   lastBackup = 0;
 let savedRevision = "";
+const alertPermission = () => globalThis.Notification?.permission || "unsupported";
+const alertHelp = "같은 Edge 프로필에서 이 사이트를 연 뒤 주소 왼쪽의 사이트 정보 → 사이트 권한 → 알림을 ‘허용’으로 설정하세요. 앱으로 돌아와 ‘알림 연결 확인’을 누르세요.";
+function alertReady(){
+  return !!S.prefs.alerts && alertPermission()==="granted" && !S.prefs.alertIssue;
+}
+async function alertProblem(message){
+  if (S.prefs.alertIssue !== message) {
+    S=await change(s=>{s.prefs.alertIssue=message});
+    if(drawerOpen || view==="settings") render();
+  }
+  throw new Error(message);
+}
 async function notification(title, body, tag, data = {}, actions = []) {
-  if (!("Notification" in window) || Notification.permission !== "granted")
-    throw Error("Edge의 사이트 알림 권한을 허용하세요.");
-  const reg = await navigator.serviceWorker.getRegistration();
-  if (!reg?.active)
-    throw Error("오프라인 앱 준비 중입니다. 잠시 뒤 다시 시도하세요.");
-  await reg.showNotification(title, {
-    body,
-    tag,
-    data,
-    actions,
-    icon: new URL("./icons/icon-192.png", location.href).href,
+  if(alertPermission()!=="granted") return alertProblem("사이트 알림 권한이 필요합니다.");
+  const reg=await navigator.serviceWorker.getRegistration(location.href);
+  if(!reg?.active) throw Error("앱을 준비 중입니다. 잠시 뒤 다시 시도하세요.");
+  try {
+    await reg.showNotification(title,{body,tag,data,actions,icon:new URL("./icons/icon-192.png", location.href).href});
+  } catch(e) {
+    if(e.name==="NotAllowedError" || /permission|not allowed/i.test(e.message))
+      return alertProblem("Edge가 이 사이트의 알림 표시를 거부했습니다.");
+    return alertProblem("Windows 알림 요청에 실패했습니다. 앱을 다시 열고 연결을 확인하세요.");
+  }
+}
+async function verifyAlerts(){
+  // Ask from the button's user gesture, before database or worker operations.
+  if (!globalThis.Notification || !navigator.serviceWorker) throw Error("Edge의 HTTPS 주소에서 열어 주세요.");
+  const perm=await Notification.requestPermission();
+  if(perm!=="granted")return alertProblem(perm==="denied"?"Edge에서 사이트 알림이 차단되어 있습니다.":"사이트 알림 권한을 아직 허용하지 않았습니다.");
+  await navigator.serviceWorker.ready;
+  await notification("업무 캘린더 테스트","Windows 알림 연결 확인","planner-test");
+  await save(s=>{
+    if(!s.prefs.alerts)s.prefs.pollAt=Date.now();
+    s.prefs.alerts=true; delete s.prefs.alertIssue;
+    s.prefs.lastAlarm=new Date().toLocaleString("ko-KR")+" · 테스트 요청 성공";
   });
+  flash("테스트 알림을 요청했습니다. Windows 알림 센터에서 확인하세요.");
+}
+function watchAlertPermission(){
+  navigator.permissions?.query({name:"notifications"}).then(status=>{
+    status.addEventListener("change",()=>{
+      if(drawerOpen || view==="settings")render();
+    });
+  }).catch(()=>{});
 }
 async function tick() {
   if (!S || busyTick) return;
@@ -27,7 +58,7 @@ async function tick() {
         if (!lock) return;
         const s = await readStore("data", "planner");
         if (
-          !s?.prefs.alerts ||
+          !s?.prefs.alerts || s.prefs.alertIssue ||
           globalThis.Notification?.permission !== "granted"
         )
           return;
@@ -103,7 +134,7 @@ async function tick() {
         lastTick = now;
         if (altered) {
           S = await readStore("data", "planner");
-          if (view === "settings") render();
+          if (drawerOpen || view === "settings") render();
         }
       },
     );
@@ -112,24 +143,9 @@ async function tick() {
   }
 }
 async function toggleAlerts() {
-  if (!S.prefs.alerts) {
-    if (
-      !window.isSecureContext ||
-      !globalThis.Notification ||
-      !navigator.serviceWorker
-    )
-      throw Error("회사 HTTPS 주소를 Edge로 열어 주세요.");
-    if ((await Notification.requestPermission()) !== "granted")
-      throw Error("주소창의 사이트 권한에서 알림을 허용하세요.");
-    await navigator.serviceWorker.ready;
-  }
-  const enable = !S.prefs.alerts;
-  await save((s) => {
-    s.prefs.alerts = enable;
-    s.prefs.pollAt = Date.now();
-  });
-  lastTick = Date.now();
-  flash(enable ? "로컬 알림을 켰습니다." : "알림을 껐습니다.");
+  if (!alertReady()) return verifyAlerts();
+  await save(s=>{s.prefs.alerts=false;delete s.prefs.alertIssue;});
+  flash("알림을 껐습니다.");
 }
 async function archive() {
   const s = await readStore("data", "planner");
@@ -140,6 +156,7 @@ async function archive() {
     snoozes: {},
   };
   delete data.prefs.pollAt;
+  delete data.prefs.alertIssue;
   delete data.prefs.backupStatus;
   const entries = { "planner.json": fflate.strToU8(JSON.stringify(data)) };
   let size = 0;

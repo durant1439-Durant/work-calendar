@@ -195,14 +195,9 @@ async function act(a, id, key, button) {
       break;
     case "test":
     case "test-later":
-      if (!S.prefs.alerts) throw Error("먼저 알림을 켜세요.");
-      if (a === "test")
-        await notification(
-          "스케줄러 테스트",
-          "Windows 알림을 확인하세요.",
-          "planner-test",
-        );
+      if (a === "test") await verifyAlerts();
       else {
+        if (!alertReady()) await verifyAlerts();
         await save((s) => {
           s.snoozes["test-" + uid()] = { at: Date.now() + 60000, test: true };
         });
@@ -572,6 +567,7 @@ async function start() {
     { silent: true },
   );
   await refresh();
+  watchAlertPermission();
   await navigator.serviceWorker.register("./sw.js");
   folderHandle = await readStore("settings", "folder");
   navigator.serviceWorker.addEventListener("message", async (e) => {
